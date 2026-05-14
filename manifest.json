@@ -1,0 +1,13 @@
+{
+  "name": "Dev Annotator",
+  "id": "",
+  "api": "1.0.0",
+  "main": "src/main.ts",
+  "ui": "index.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["https://api.openai.com"],
+    "devAllowedDomains": ["*"]
+  }
+}

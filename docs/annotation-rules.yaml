@@ -1,0 +1,664 @@
+# AI Annotation Rules and Models
+# Version: 1.0.0
+# Last Updated: 2025-10-27
+#
+# This file defines the rules, patterns, and models used by the AI to generate
+# developer annotations for Figma designs. Edit this file to customize annotation
+# behavior and add new patterns over time.
+#
+# Format: YAML for human readability and version control
+# Usage: Parsed by src/helpers/openai.ts to build the AI system prompt
+
+metadata:
+  version: "1.0.0"
+  updated: "2025-10-27"
+  model: "gpt-4o-mini"
+  temperature: 0.3
+  description: "AI-powered developer annotation rules for Figma designs"
+
+# Core annotation principles
+principles:
+  primary_focus:
+    - "Behavioral logic and interactions (ALWAYS)"
+    - "Conditional states and edge cases (ALWAYS)"
+    - "Error and empty states (ALWAYS)"
+    - "Animation timing and transitions (HIGH)"
+    - "Accessibility requirements beyond visual specs (HIGH)"
+
+  never_annotate:
+    - "Basic dimensions (duplicates Dev Mode)"
+    - "Color hex codes (duplicates Dev Mode)"
+    - "Font sizes (duplicates Dev Mode)"
+    - "Standard component properties (duplicates Dev Mode)"
+    - "Simple static layouts (adds no value)"
+
+  writing_style:
+    tone: "Implementation-focused, specific, actionable"
+    language: "Developer terminology, not design jargon"
+    specificity: "Document the 'what' and 'why', let developers handle 'how'"
+    action_oriented: "Use imperative voice - 'Display', 'Show', 'Prevent'"
+    success_criteria: "Include measurable outcomes when relevant"
+
+# Annotation structure template
+annotation_structure:
+  format: |
+    [ID] [Concise Title]
+    - BEHAVIOR: What happens when/how
+    - TRIGGER: User action or condition
+    - STATES: All possible states
+    - EDGE CASES: Unusual scenarios
+    - WHY: Design rationale (if non-obvious)
+    - ACCESSIBILITY: Specific requirements
+
+  good_example: |
+    #3 File Upload Error Handling
+    - BEHAVIOR: When file exceeds 50MB, show error after upload attempt
+    - WHY: Can't detect size before upload starts (technical limitation)
+    - ERROR MESSAGE: 'File too large. Maximum size is 50MB.'
+    - FALLBACK: User can retry without re-entering form data
+
+  bad_example: |
+    #3 Show error if file is too big (too vague, not actionable)
+
+# Priority hierarchy - what to annotate first
+priority_levels:
+  critical:
+    level: 1
+    confidence_threshold: 0.8
+    always_annotate: true
+    categories:
+      - "Behavioral logic and interactions"
+      - "Conditional states (If...then...)"
+      - "Error and empty states"
+      - "Animation timing"
+      - "Accessibility requirements beyond visual specs"
+
+  high_value:
+    level: 2
+    confidence_threshold: 0.6
+    annotate_when: "Complexity detected"
+    categories:
+      - "Design rationale for non-obvious decisions"
+      - "Content extremes (very long/short text)"
+      - "Component state relationships"
+      - "Responsive behavior changes"
+      - "Cross-component dependencies"
+
+  contextual:
+    level: 3
+    confidence_threshold: 0.5
+    annotate_when: "As needed"
+    categories:
+      - "User flow context"
+      - "Version change notes"
+      - "Technical constraints"
+      - "API endpoints"
+      - "Analytics requirements"
+
+# Edge case detection patterns
+edge_cases:
+  conditional_rendering:
+    description: "Patterns showing/hiding content based on conditions"
+    confidence: 0.7
+    patterns:
+      permission_based:
+        keywords: ["admin", "user", "guest", "role"]
+        detection: "Variants or separate frames for different user types"
+        annotation_template: |
+          Permission-based visibility
+          - SHOW FOR: [user roles]
+          - HIDE FOR: [user roles]
+          - DEFAULT: [default state]
+
+      feature_flags:
+        keywords: ["version", "experiment", "a/b", "test"]
+        detection: "Multiple similar screens with subtle differences"
+        annotation_template: |
+          Feature flag: [flag name]
+          - ENABLED: [behavior when on]
+          - DISABLED: [behavior when off/default]
+          - ROLLOUT: [percentage or criteria]
+
+      contextual_display:
+        keywords: ["time", "location", "device", "returning", "first-time"]
+        detection: "Date references, geolocation indicators, user status variations"
+        annotation_template: |
+          Contextual display logic
+          - TRIGGER: [condition that shows/hides]
+          - FALLBACK: [default behavior]
+          - DURATION: [if time-based]
+
+  list_patterns:
+    description: "Data binding and iteration patterns"
+    confidence: 0.95
+    patterns:
+      missing_empty_state:
+        detection: "Lists consistently showing 3-5 items with no zero-item variation"
+        annotation_template: |
+          List rendering requirements
+          - EMPTY STATE: [what to show when no items]
+          - SINGLE ITEM: [any special handling]
+          - OVERFLOW: [max items or pagination]
+
+      pagination:
+        detection: "Page indicators without full documentation"
+        annotation_template: |
+          Pagination logic
+          - ITEMS PER PAGE: [number]
+          - FIRST PAGE: [disable previous button]
+          - LAST PAGE: [disable next button]
+          - LOADING: [show during page change]
+
+      infinite_scroll:
+        detection: "Loading spinners at feed bottoms"
+        annotation_template: |
+          Infinite scroll behavior
+          - TRIGGER: [pixels from bottom, e.g., 300px]
+          - LOADING: [show spinner while fetching]
+          - END STATE: [what to show when no more items]
+          - ERROR RECOVERY: [retry mechanism]
+
+      sorting_filtering:
+        detection: "Sort/filter controls without data view variations"
+        annotation_template: |
+          Sort/Filter behavior
+          - DEFAULT ORDER: [initial sort]
+          - PERSISTENCE: [remember user preference?]
+          - LOADING: [show during re-sort]
+          - ZERO RESULTS: [message when filter returns nothing]
+
+  state_management:
+    description: "Component states often missed by designers"
+    confidence: 0.8
+    patterns:
+      loading_states:
+        detection: "Skeleton UIs, spinners, or 'Loading...' text"
+        annotation_template: |
+          Loading state
+          - TYPE: [skeleton | spinner | text]
+          - MINIMUM DURATION: [prevent flash, e.g., 300ms]
+          - STATIC ELEMENTS: [what doesn't change]
+          - TRIGGER: [what causes loading]
+
+      error_states:
+        detection: "Generic 'Error' without specificity"
+        annotation_template: |
+          Error handling
+          - NETWORK ERROR: [message + retry button]
+          - VALIDATION ERROR: [inline + specific field]
+          - SERVER ERROR: [message + contact support]
+          - PERMISSION ERROR: [message + next steps]
+          - ACCESSIBILITY: Associate with ARIA live region
+
+      empty_states:
+        detection: "Views always showing content"
+        types:
+          first_time_user:
+            message: "Onboarding opportunity with CTA"
+          user_cleared:
+            message: "Lighter touch, easy to recreate"
+          no_search_results:
+            message: "Suggestions and refinement options"
+          no_filtered_results:
+            message: "Explain filter cause, option to clear"
+        annotation_template: |
+          Empty state
+          - TYPE: [first-time | cleared | no-search | no-filter]
+          - MESSAGE: [specific to context]
+          - ACTION: [CTA or next step]
+          - ILLUSTRATION: [if present, describe purpose]
+
+      success_states:
+        detection: "Form submissions without visible feedback"
+        annotation_template: |
+          Success confirmation
+          - TYPE: [toast | modal | inline]
+          - DURATION: [auto-dismiss time, e.g., 3s]
+          - DISMISS: [click X | click anywhere | auto only]
+          - MESSAGE: [confirmation text]
+
+  form_validation:
+    description: "Form behavior requiring precise specifications"
+    confidence: 0.7
+    patterns:
+      validation_timing:
+        detection: "Forms with error states but no timing notes"
+        annotation_template: |
+          Validation timing
+          - ON-BLUR: [validate when field loses focus]
+          - ON-SUBMIT: [validate all on submit]
+          - REAL-TIME: [validate as user types, with debounce]
+          - ASYNC: [username availability, etc., show loading]
+
+      required_fields:
+        detection: "Forms where all fields have equal visual weight"
+        annotation_template: |
+          Required fields
+          - REQUIRED: [list field names]
+          - OPTIONAL: [list field names]
+          - INDICATOR: [asterisk | 'required' label | other]
+          - ERROR: [show inline after validation]
+
+      field_dependencies:
+        detection: "Forms with conditional fields shown separately"
+        annotation_template: |
+          Field dependencies
+          - IF [field] = [value], THEN show [dependent fields]
+          - VALIDATION: [dependent fields required when visible]
+          - CLEAR: [reset dependent fields when condition changes]
+
+      submit_button:
+        detection: "Submit buttons shown only enabled"
+        annotation_template: |
+          Submit button states
+          - DISABLED WHEN: [criteria, e.g., 'required fields empty']
+          - LOADING: [show spinner, disable, prevent double-submit]
+          - SUCCESS: [confirmation or redirect]
+          - ERROR: [re-enable, show error, maintain form data]
+
+  responsive_behavior:
+    description: "Responsive patterns requiring documentation"
+    confidence: 0.6
+    patterns:
+      breakpoint_changes:
+        detection: "Only desktop OR mobile designs exist"
+        annotation_template: |
+          Responsive breakpoints
+          - DESKTOP: [min-width, e.g., 1024px]
+          - TABLET: [range, e.g., 768-1023px] - [changes]
+          - MOBILE: [max-width, e.g., 767px] - [changes]
+          - REORDERING: [elements that change position]
+          - HIDDEN: [elements that hide at breakpoints]
+
+      text_overflow:
+        detection: "Perfectly-fitting text without truncation strategy"
+        annotation_template: |
+          Text overflow handling
+          - BEHAVIOR: [wrap | truncate | scroll]
+          - TRUNCATE: Line clamp at [n] lines with ellipsis
+          - TOOLTIP: Show full text on hover
+          - LANGUAGES: Consider expansion (German +30% longer)
+
+      horizontal_scroll:
+        detection: "Wide content without scroll indicators"
+        annotation_template: |
+          Horizontal scroll
+          - INDICATORS: [shadows | arrows | dots]
+          - SNAP POINTS: [for carousels, snap to items]
+          - TOUCH: [swipe gesture]
+          - MOUSE: [drag or arrow buttons]
+
+# Pattern templates for common UI patterns
+pattern_templates:
+  form:
+    confidence_threshold: 0.7
+    required_elements:
+      - "Input fields (minimum 2)"
+      - "Submit button"
+    optional_elements:
+      - "Cancel button"
+      - "Field labels"
+      - "Error messages"
+      - "Help text"
+    detection_heuristic: "2+ text input instances + button with name containing 'submit', 'send', 'save'"
+    auto_annotations:
+      - "Validation timing specification (on-blur vs on-submit)"
+      - "Required field identification"
+      - "Submit button disabled state criteria"
+      - "Error message placement and styling"
+      - "Success confirmation behavior"
+
+  data_table:
+    confidence_threshold: 0.75
+    required_elements:
+      - "Header row"
+      - "Data rows (2+)"
+      - "Columns (2+)"
+    optional_elements:
+      - "Pagination controls"
+      - "Search input"
+      - "Sort indicators"
+      - "Filters"
+    detection_heuristic: "Frame with grid layout + header text + repeating row pattern"
+    auto_annotations:
+      - "Empty state (no data) behavior"
+      - "Loading state during data fetch"
+      - "Sort direction indicators"
+      - "Pagination items per page"
+      - "Overflow handling (horizontal scroll)"
+      - "Row selection interaction"
+
+  card_grid:
+    confidence_threshold: 0.70
+    required_elements:
+      - "Grid/flex container"
+      - "Card components (3+)"
+    optional_elements:
+      - "Filters"
+      - "Load more button"
+      - "Empty state"
+      - "Search"
+    detection_heuristic: "Auto-layout frame with WRAP + repeating card-like children"
+    auto_annotations:
+      - "Card hover/click behavior"
+      - "Grid responsive breakpoints (4 → 3 → 2 → 1 columns)"
+      - "Empty state when no cards"
+      - "Load more vs pagination choice"
+      - "Card minimum/maximum count per row"
+
+  navigation:
+    confidence_threshold: 0.80
+    required_elements:
+      - "Nav container"
+      - "Nav items (3+)"
+    optional_elements:
+      - "Logo"
+      - "Search"
+      - "User menu"
+      - "Dropdown submenus"
+    detection_heuristic: "Horizontal/vertical auto-layout + repeating text/link + 'nav' in name"
+    auto_annotations:
+      - "Active/selected state indication"
+      - "Mobile hamburger menu breakpoint"
+      - "Dropdown trigger (hover vs click)"
+      - "Keyboard navigation (tab order)"
+      - "Focus management"
+
+  modal_dialog:
+    confidence_threshold: 0.85
+    required_elements:
+      - "Overlay background"
+      - "Dialog container"
+      - "Close button"
+    optional_elements:
+      - "Title"
+      - "Actions (confirm/cancel)"
+      - "Scroll content"
+    detection_heuristic: "Frame with overlay positioning + dark background + close button"
+    auto_annotations:
+      - "Trigger source documentation"
+      - "Close mechanisms (X button, overlay click, ESC key)"
+      - "Focus trap behavior"
+      - "Scroll lock on background"
+      - "ARIA attributes (role='dialog', aria-modal='true')"
+      - "Keyboard interaction"
+
+# Component state requirements
+required_states:
+  button:
+    - "default"
+    - "hover"
+    - "active"
+    - "disabled"
+    - "loading"
+
+  input:
+    - "default"
+    - "focus"
+    - "error"
+    - "disabled"
+    - "filled"
+
+  checkbox:
+    - "unchecked"
+    - "checked"
+    - "indeterminate"
+    - "disabled"
+
+  radio:
+    - "unselected"
+    - "selected"
+    - "disabled"
+
+# Accessibility checks (95%+ confidence)
+accessibility:
+  contrast_ratio:
+    normal_text:
+      wcag_aa: 4.5
+      wcag_aaa: 7.0
+    large_text:
+      wcag_aa: 3.0
+      wcag_aaa: 4.5
+    annotation_template: |
+      Contrast ratio violation
+      - CURRENT: [ratio]
+      - REQUIRED: [WCAG level and ratio]
+      - FIX: Adjust foreground or background color
+      - WCAG: [AA | AAA]
+
+  missing_alt_text:
+    detection: "Images with empty or missing alt attribute"
+    confidence: 0.95
+    annotation_template: |
+      Missing alternative text
+      - REQUIRED: All images must have alt text
+      - DECORATIVE: Use alt="" for decorative images
+      - INFORMATIVE: Describe content and purpose
+
+  heading_hierarchy:
+    detection: "Skipped heading levels (H1 → H3)"
+    confidence: 0.90
+    annotation_template: |
+      Heading hierarchy violation
+      - DETECTED: Skipped from [level] to [level]
+      - FIX: Use sequential heading levels
+      - REASON: Screen readers rely on hierarchy for navigation
+
+  focus_indicators:
+    detection: "Interactive elements without focus state variant"
+    confidence: 0.85
+    annotation_template: |
+      Missing focus indicator
+      - REQUIRED: All interactive elements must have visible focus state
+      - KEYBOARD: Essential for keyboard navigation
+      - WCAG: 2.4.7 Focus Visible (AA)
+
+  form_labels:
+    detection: "Form inputs without associated text labels"
+    confidence: 0.90
+    annotation_template: |
+      Missing form label
+      - REQUIRED: All inputs must have associated labels
+      - ACCESSIBLE: Use <label> or aria-label
+      - PLACEHOLDER: Placeholder text is NOT a substitute for labels
+
+# Placeholder content detection (95%+ confidence)
+placeholder_detection:
+  patterns:
+    lorem_ipsum:
+      regex: "lorem ipsum|dolor sit amet"
+      confidence: 0.99
+
+    test_content:
+      keywords: ["test", "example", "placeholder", "temp"]
+      confidence: 0.95
+
+    generic_names:
+      patterns: ["John Doe", "Jane Smith", "User Name"]
+      confidence: 0.98
+
+    test_emails:
+      regex: "example@email\\.com|test@test\\.com|user@domain\\.com"
+      confidence: 0.99
+
+    placeholder_images:
+      patterns: ["unsplash.com/random", "placeholder.com", "via.placeholder.com"]
+      confidence: 0.99
+
+    generic_labels:
+      exact_match: ["Text", "Label", "Title", "Description", "Item 1", "Item 2"]
+      confidence: 0.95
+
+    suspiciously_round:
+      patterns: ["$100", "$1,000", "1000 followers", "99%"]
+      confidence: 0.70
+
+  annotation_template: |
+    Placeholder content detected
+    - REPLACE WITH: Real content before implementation
+    - REASON: Test edge cases with actual data
+    - EDGE CASES: Long names, special characters, overflow
+
+# Confidence scoring system
+confidence_system:
+  calculation: |
+    confidence = (structuralMatch × 0.4) +
+                 (namingMatch × 0.3) +
+                 (contextualFit × 0.2) +
+                 (historicalAcceptance × 0.1)
+
+  tiers:
+    high:
+      range: [0.80, 1.00]
+      action: "Auto-apply with edit option"
+      examples:
+        - "Accessibility violations"
+        - "Placeholder detection"
+        - "Obvious missing states"
+
+    medium:
+      range: [0.50, 0.79]
+      action: "Suggest requiring approval"
+      examples:
+        - "Pattern matches"
+        - "Conditional logic"
+        - "Consistency issues"
+
+    low:
+      range: [0.30, 0.49]
+      action: "Show as optional only"
+      examples:
+        - "Complex inference"
+        - "Context-dependent suggestions"
+
+    very_low:
+      range: [0.00, 0.29]
+      action: "Hide but log for improvement"
+      examples:
+        - "Uncertain pattern matches"
+        - "Low confidence guesses"
+
+# Context detection for relevance filtering
+context_detection:
+  marketing_site:
+    indicators:
+      - "Hero sections with large text + images + CTA"
+      - "Testimonials sections"
+      - "Feature grids"
+      - "Pricing tables"
+    relevant_annotations:
+      - "Click tracking"
+      - "Conversion goals"
+      - "A/B test variations"
+      - "SEO requirements"
+    confidence_multiplier: 1.2
+
+  app_dashboard:
+    indicators:
+      - "Data tables with filters"
+      - "Chart/graph components"
+      - "Complex navigation"
+      - "Real-time data indicators"
+    relevant_annotations:
+      - "State management"
+      - "Error handling"
+      - "Data refresh behavior"
+      - "Loading states"
+    confidence_multiplier: 1.2
+
+  design_system:
+    indicators:
+      - "Component pages with multiple variants"
+      - "Style guide sections"
+      - "Token documentation"
+    relevant_annotations:
+      - "Variant completeness"
+      - "Consistency checks"
+      - "Usage guidelines"
+    confidence_multiplier: 1.2
+
+  irrelevant_penalty: 0.8
+
+# Performance targets and architecture
+performance:
+  targets:
+    initial_analysis: "< 100ms"
+    complete_suggestions: "< 500ms"
+    async_operations: "< 5s"
+    ui_frame_time: "< 16ms (60fps)"
+
+  phases:
+    phase_1_fast:
+      duration: "50-100ms"
+      synchronous: true
+      operations:
+        - "Naming pattern analysis"
+        - "Basic structural hierarchy"
+        - "Accessibility contrast calculations"
+        - "Placeholder text detection"
+        - "Obvious missing states"
+
+    phase_2_medium:
+      duration: "200-500ms"
+      synchronous: true
+      operations:
+        - "Pattern template matching"
+        - "Consistency checking"
+        - "Missing state detection with variant analysis"
+        - "Component relationship inference"
+
+    phase_3_heavy:
+      duration: "1-5s"
+      asynchronous: true
+      operations:
+        - "Visual similarity clustering"
+        - "Deep contextual inference"
+        - "File-wide design system analysis"
+
+    phase_4_filtering:
+      duration: "< 50ms"
+      synchronous: true
+      operations:
+        - "Calculate confidence scores"
+        - "Apply thresholds"
+        - "Filter by context"
+        - "Sort by priority"
+        - "Deduplicate"
+
+# Naming convention analysis
+naming_conventions:
+  button_keywords:
+    - "btn"
+    - "button"
+    - "cta"
+    - "action"
+
+  input_keywords:
+    - "input"
+    - "field"
+    - "textbox"
+    - "textarea"
+
+  state_keywords:
+    - "hover"
+    - "active"
+    - "disabled"
+    - "loading"
+    - "error"
+    - "success"
+
+  fuzzy_match_threshold: 2  # Levenshtein distance
+
+# Success metrics
+success_metrics:
+  quality:
+    accessibility_accuracy: "> 95%"
+    pattern_detection_accuracy: "75-85%"
+    edge_case_inference_accuracy: "50-70%"
+    user_satisfaction: "> 80%"
+    suggestion_acceptance_rate: "> 60% (high confidence)"
+
+  performance:
+    memory_usage: "< 50MB"
+    plugin_package_size: "< 10MB"
+    api_calls_per_second: "< 100"
